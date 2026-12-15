@@ -5,6 +5,7 @@
 -- rear with a car that rises and drops on the display, three presets (tap: go, hold: save), camber
 -- and track, wheel size and width, VI-Stance's automatic stopped / driving / parked mode and the
 -- car's profile. Everything VI-Stance's F6 panel offers, except the keyboard binds for presets.
+-- 0.4.0: it runs beside the F6 panel, in the panel's script (see ui/vi_stance.luau), and F6 keeps working.
 --
 -- It talks to the VI-Stance plugin exactly as that plugin's own panel does, so the plugin stays as
 -- it is: its status block is read with vise.memory.read (512 bytes, protocol 4), its commands are
@@ -34,7 +35,7 @@ if not okp or type(RIMPICS) ~= "table" or type(RIMPICS.rims) ~= "table" then
 end
 
 local App = {}
-App.VERSION = "0.3.17"
+App.VERSION = "0.4.0"
 App.PROTOCOL = 4
 App.MAGIC = 0x56535436
 
@@ -556,8 +557,12 @@ function App.new(cfg: any): any
     local next_id = 0
     local dirty = false
 
+    -- 0.4.0: beside VI-Stance's F6 panel, in its script: the panel gives its queue (cfg.queue) and the
+    -- app sends through it, so both work. Alone (cfg.load and cfg.send) it keeps its own queue.
+    local queue = if type(cfg.queue) == "function" then cfg.queue else nil
+
     -- Commands of this plugin session not yet taken (after a script reload); others never replay.
-    local stored = cfg.load()
+    local stored = if queue then nil else cfg.load()
     if type(stored) == "table" then
         for _, r in stored do
             if type(r) == "table" and r.session == cfg.session and type(r.id) == "number" and #pending < 32 then
@@ -602,6 +607,13 @@ function App.new(cfg: any): any
         if not ready() then
             note(if state == nil or not state.online then tr("offline") else tr("need_car"))
             return false
+        end
+        if queue then
+            if not queue(command) then
+                note(tr("busy"))
+                return false
+            end
+            return true
         end
         if #pending >= 30 then
             note(tr("busy"))

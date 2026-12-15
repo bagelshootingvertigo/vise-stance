@@ -1,8 +1,8 @@
 # Stance: a phone app for VI-Stance
 
 An app on the GTA VI phone (VISE 0.5.0) for [VI-Stance](https://github.com/embrayage/VI-Stance) by embrayage,
-in the style of an air-suspension controller. It replaces VI-Stance's F6 panel; the VI-Stance plugin itself
-is not changed.
+in the style of an air-suspension controller. It comes in addition to VI-Stance's F6 panel, which keeps
+working; the VI-Stance plugin itself is not changed.
 
 - **Home:** an air-ride controller. Its screen always shows the car you sit in from the side: a picture
   rendered from the game's own model of that car (see "Car pictures"), its wheels read live from their
@@ -25,17 +25,21 @@ Words follow the game's language (de, en, fr, es, it, pt, pl).
 Stance puts its own icon on the phone (`scripts/lib/vise_stance_icon.png`). The phone has room for one
 mod icon; with the phone folder (vise-apps) installed, the icon goes into the folder with any other mod app.
 
-On foot the app shows the car you left while VI-Stance keeps it selected. The original VI-Stance ends the
-selection on exit; a VI-Stance with on-foot selection keeps it within 30 m, and the app then works beside the car.
+**On foot** the app shows the car you left only while VI-Stance keeps it selected. VI-Stance 0.8.1-alpha.1 ends the
+selection when you get out, so there the app (like the F6 panel) needs you in the car. Control on foot, within
+30 m of the car, needs a VI-Stance with on-foot selection (proposed: embrayage/VI-Stance#2); the app is ready
+for it.
 
 ## How it works
 
 VI-Stance's plugin writes its status into a 512-byte block (protocol 4) and reads commands from its
-panel script's store (`scripts/.data/vi_stance.json`). This app is that panel script:
+panel script's store (`scripts/.data/vi_stance.json`). The app runs in that panel script, beside the panel:
 
-- `ui/vi_stance.luau` replaces VI-Stance's UI template (`plugins/vi-stance/ui/vi_stance.luau`). At
-  startup the plugin fills in its address and session and installs it as `scripts/vi_stance.luau`.
-- That template is a small loader: it starts `scripts/lib/vise_stance_app.luau`, which holds the app.
+- `ui/vi_stance.luau` is VI-Stance's own UI template (the F6 panel, unchanged) with a few lines that start
+  `scripts/lib/vise_stance_app.luau` when it is installed (proposed to VI-Stance as well). It goes in place
+  of `plugins/vi-stance/ui/vi_stance.luau`; at startup the plugin fills in its address and session and
+  installs it as `scripts/vi_stance.luau`.
+- The app sends its commands through the panel's own queue, so F6 and the phone never overwrite each other.
 
 The app sends the same commands as VI-Stance's own panel, so plugin and app must speak the same protocol.
 When VI-Stance changes it, the app shows "VI-Stance is not running" until it is updated.
@@ -81,8 +85,9 @@ The rims the same way: `sh tools/carpics/rims_all.sh <GTA VI folder>` (`render_r
 ## Tests
 
 `tests/stance_test.luau` runs the app against a fake VISE and a fake VI-Stance plugin. The fake plugin
-parses the commands file as the real one does and writes the same status block. Run it with Trailer
-Hoes' Luau runner:
+parses the commands file as the real one does and writes the same status block. It loads `ui/vi_stance.luau`, so the
+F6 panel runs in it too. Run it with Trailer Hoes' Luau runner and its copy of VISE's UI kit (or VISE's
+UI-kit scripts copied to `tests\lib\`):
 
     ..\vise-trailer\build\tests\luau_runner.exe tests\stance_test.luau scripts\lib ..\vise-trailer\tests\lib
 

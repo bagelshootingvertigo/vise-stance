@@ -553,6 +553,7 @@ local function world_reset()
         blocked = 0, rts = 0, rt_on = 0, render_id = 0, sprites = {} :: { [number]: number }, frame_no = 100,
         unknown = {} :: { string }, logs = {} :: { string }, frame = {} :: { string }, counts = {} :: { number },
         lang = joaat("de"), plugin_gone = false, memory_reads = 0, spr = {} :: { string },
+        f6_just = {} :: { [string]: boolean }, hud = {} :: { any },
         in_car = true, rays = 0, bus = {} :: { [string]: { any } }, bus_sent = {} :: { any },
     }
 end
@@ -627,6 +628,16 @@ local function make_vise(): any
     v.input = {
         is_key_down = function(k)
             return W.keys[k] == true
+        end,
+        -- 0.4.0: what VI-Stance's F6 panel reads (keys by name, one tick)
+        just_pressed = function(name)
+            return W.f6_just[name] == true
+        end,
+        is_down = function(name)
+            return W.f6_just[name] == true
+        end,
+        pad_just_pressed = function(_b)
+            return false
         end,
         pad_is_down = function(b)
             return W.pad[b] == true
@@ -713,7 +724,8 @@ end
 local CARS_FIXTURE = { cell_w = 512, cell_h = 192, size = 2048, atlases = 3,
     cars = { ["0x0000000050494354"] = { 2, 1, 3, 0.05, 0.22, 118.0 }, ["0x0000000050494355"] = { 3, 0, 0, 0, 0.2, 100.0 } } }
 local RIMPICS_FIXTURE = { cell = 128, size = 2048, atlases = 1, rims = { rim_street_001 = { 1, 3, 2 } } }
-local LIB_DIRS = { "scripts\\lib\\", "..\\vise-trailer\\tests\\lib\\" }
+-- the app, then VISE's UI kit: tests\lib (a copy of VISE's scripts\lib) or Trailer Hoes' copy beside this folder
+local LIB_DIRS = { "scripts\\lib\\", "tests\\lib\\", "..\\vise-trailer\\tests\\lib\\" }
 local vm: any
 
 local function load_vm()
@@ -762,6 +774,7 @@ local function tick(n: number?, dt: number?)
         for _, f in vm.ticks do
             f(dt or 0.05)
         end
+        W.f6_just = {}
     end
 end
 
@@ -888,8 +901,11 @@ for _, m in W.bus_sent do
     hello = hello or (m.name == "vise-apps:hello" and m.payload.app == "stance")
 end
 check(not hello, "0.3.17: no hello on the bus (the folder needs none)")
-check(W.disk.vi_stance == nil, "nothing is written to the plugin's store before anything is chosen")
-check(W.memory_reads == 0, "the status block is not read while the app is closed")
+local only_panel = true
+for _, r in (if W.disk.vi_stance then W.disk.vi_stance.commands else nil) or {} do
+    only_panel = only_panel and (r.command == "ui_open" or r.command == "ui_close")
+end
+check(only_panel, "0.4.0: the app sends nothing before anything is chosen (the F6 panel reports itself closed)")
 check(W.rays == 0, "0.2.0: the car is not measured while the app is closed")
 W.phone_open = true
 tick(2)
@@ -1260,6 +1276,19 @@ W.car_model = "0x0000000050494355"
 W.in_car = true
 tick(30)
 check(logged("vise_stance_cars_3.png could not be loaded: the car is scanned") and W.rays > rays15, "0.3.0: an atlas that does not load: the car is scanned")
+W.car_model = nil
+
+print("== 15 beside VI-Stance's F6 panel (0.4.0)")
+local f6_before = count("front_height_up")
+W.f6_just.F6 = true -- VI-Stance's own panel opens
+tick()
+W.f6_just.RIGHT = true -- its first row: front ride height up
+tick(3)
+check(count("front_height_up") == f6_before + 1, "0.4.0: F6 still opens VI-Stance's panel and its keys still work")
+W.f6_just.F6 = true -- and closes it
+tick(3)
+check(not logged("commands could not be written"), "0.4.0: nothing left unsent (every app command above went through the panel's queue)")
+
 W.car_model = nil
 
 for _, f in vm.unloads do
