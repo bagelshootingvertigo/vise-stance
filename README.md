@@ -27,8 +27,8 @@ mod icon; with the phone folder (vise-apps) installed, the icon goes into the fo
 
 **On foot** the app shows the car you left only while VI-Stance keeps it selected. VI-Stance 0.8.1-alpha.1 ends the
 selection when you get out, so there the app (like the F6 panel) needs you in the car. Control on foot, within
-30 m of the car, needs a VI-Stance with on-foot selection (proposed: embrayage/VI-Stance#2); the app is ready
-for it.
+30 m of the car, needs a VI-Stance with on-foot selection (proposed: embrayage/VI-Stance#2). The releases have it
+as its own zip (`-onfoot-plugin`) and together with the app (`-app-onfoot`).
 
 ## How it works
 
@@ -48,7 +48,8 @@ When VI-Stance changes it, the app shows "VI-Stance is not running" until it is 
 
 1. VI-Stance 0.8.1-alpha.1 as its README says: `plugins/vi-stance.asi` and `plugins/vi-stance/` into the
    runner folder (`Larp/bin`). Leave out VI-Stance's `scripts/` file; the plugin writes it itself.
-2. Download `vise-stance-<version>.zip` from the [releases](https://github.com/bagelshootingvertigo/vise-stance/releases)
+2. Download `vise-stance-<version>-app.zip` (or `-app-onfoot.zip` for control on foot) from the
+   [releases](https://github.com/bagelshootingvertigo/vise-stance/releases)
    and copy the contents of its `bin\` folder into that runner folder, replacing
    `plugins/vi-stance/ui/vi_stance.luau`:
    ```
