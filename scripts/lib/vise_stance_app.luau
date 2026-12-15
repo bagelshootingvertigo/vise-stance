@@ -35,7 +35,7 @@ if not okp or type(RIMPICS) ~= "table" or type(RIMPICS.rims) ~= "table" then
 end
 
 local App = {}
-App.VERSION = "0.4.0"
+App.VERSION = "0.4.2"
 App.PROTOCOL = 4
 App.MAGIC = 0x56535436
 
@@ -520,14 +520,23 @@ local C = {
     -- 0.3.8: the little LCD windows beside the keys, and the screen's lines
 }
 
-local MENU_NAMES = { "INPUT_GAME_MENU_UP", "INPUT_GAME_MENU_DOWN", "INPUT_GAME_MENU_LEFT", "INPUT_GAME_MENU_RIGHT",
-    "INPUT_GAME_MENU_ACCEPT", "INPUT_GAME_MENU_CANCEL" }
+-- 0.4.1: up, down, left, right, A, B in all three of the game's families (game menu, script pad, frontend),
+-- as VISE's own UI kit reads them: which family the game keeps mapped outside its own menus differs, and a pad
+-- only the game reads (a DualSense) comes only through these.
+local MENU = {
+    { 0x911CB09E, 0x0DC15ADD, 0x6319DB71 }, { 0x4403F97F, 0xB1DA5574, 0x05CA7C52 },
+    { 0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4 }, { 0x65F9EC5B, 0x82A9B758, 0xDEB34313 },
+    { 0x43DBF61F, 0x37933367, 0xC7B5340A }, { 0x308588E6, 0x22A3B800, 0x156F7119 },
+}
+local FAMILY = { "game menu", "script pad", "frontend" }
 local PADS = { "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "A", "B" }
 local KEYS = { { 0x26 }, { 0x28 }, { 0x25 }, { 0x27 }, { 0x0D }, { 0x08, 0x1B } }
 local UP, DOWN, LEFT, RIGHT, ACCEPT, BACK = 1, 2, 3, 4, 5, 6
 local HOLD_SAVE = 0.8 -- seconds A is held on a preset to save it
 -- 0.2.1: what the controller's lower part shows, one after the other (the badge goes on)
 local PARTS = { "air", "camber", "track", "size", "rim", "auto", "flow", "profile" }
+-- 0.4.2: a motorbike (VI-Stance 0.8.2 keeps it under the plate BIKE) has only its tire size and width
+local BIKE_PARTS = { "size", "rim", "profile" }
 
 function App.new(cfg: any): any
     local test: any = (vise :: any).test or {}
@@ -649,6 +658,15 @@ function App.new(cfg: any): any
         part = 1, -- 0.2.1: which of PARTS the controller's lower part shows
     }
 
+    -- 0.4.2: the parts the controller offers for the vehicle in hand
+    local function parts(): { string }
+        local list = if state and state.selected and state.plate == "BIKE" then BIKE_PARTS else PARTS
+        if app.part > #list then
+            app.part = 1
+        end
+        return list
+    end
+
     local function value_row(name: string, label: string?): any
         local spec = VALUES[name]
         local n = if state then state[name] else nil
@@ -686,7 +704,7 @@ function App.new(cfg: any): any
             -- 0.3.1: every part is the controller's: two pads of two grey keys, the badge between
             -- them, each pad's name on the left and its value on the right. Arrow keys step a value
             -- (held, they keep going); word keys do one thing, their state on the right.
-            local part = PARTS[app.part]
+            local part = parts()[app.part]
             local list: { any } = {}
             local function arrows(name: string, title: string, pad: number)
                 for _, d in { 1, -1 } do
@@ -811,14 +829,19 @@ function App.new(cfg: any): any
 
     -- ---------------------------------------------------------- input
 
-    local MENU = {}
-    for i, n in MENU_NAMES do
-        MENU[i] = vise.joaat(n)
-    end
-
-    local function control_down(h: number): boolean
-        local ok, v = call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, h)
-        return ok and v == true
+    local said_family: { [number]: boolean } = {}
+    local function control_down(list: { number }): boolean
+        for i, h in list do
+            local ok, v = call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, h)
+            if ok and v == true then
+                if not said_family[i] then
+                    said_family[i] = true
+                    log("the game's " .. FAMILY[i] .. " buttons reach the app")
+                end
+                return true
+            end
+        end
+        return false
     end
     local function key_down(vk: number): boolean
         local ok, v = pcall(vise.input.is_key_down, vk)
@@ -833,12 +856,11 @@ function App.new(cfg: any): any
         return if ok and type(v) == "number" then v else 0
     end
 
-    -- Up, down, left, right, A, B: held now from any source. The game's own menu buttons count only
-    -- while VISE has no pad of its own (a DualSense the runner reads itself, Trailer Hoes 0.4.4); they
-    -- are read before the app switches them off for the phone.
+    -- Up, down, left, right, A, B: held now from any source, the game's own menu buttons too (a DualSense
+    -- the runner reads itself reaches only the game); they are read before the app switches them off for the
+    -- phone. 0.4.1: always, not only while VISE has no pad: VISE can report a pad and still not see the one in
+    -- the hand. One held state for all sources, so a button seen by both is one press.
     local function signals(): { boolean }
-        local okc, connected = pcall(vise.input.pad_connected)
-        local game = not (okc and connected == true)
         local y, x = axis("LEFT_Y"), axis("LEFT_X")
         local s = {}
         for i = 1, 6 do
@@ -846,9 +868,7 @@ function App.new(cfg: any): any
             for _, k in KEYS[i] do
                 d = d or key_down(k)
             end
-            if game then
-                d = d or control_down(MENU[i])
-            end
+            d = d or control_down(MENU[i])
             s[i] = d
         end
         s[UP] = s[UP] or y > 0.5
@@ -1045,6 +1065,17 @@ function App.new(cfg: any): any
         read_state()
         self.last_feedback = if state then state.feedback else nil
         log("the app opens (" .. app.mode .. ", drawing " .. tostring(b) .. ")")
+        -- 0.4.1: which controller VISE reads, once per opening: a report of buttons that do nothing then says
+        -- whether VISE sees the pad in the hand at all (a DualSense the runner reads itself, it does not)
+        do
+            local inp: any = vise.input
+            local function ask(f: string): string
+                local ok, v = pcall(function() return inp[f]() end)
+                return if ok and v ~= nil then tostring(v) else "?"
+            end
+            log("controller: VISE " .. (if ask("pad_connected") == "true" then "reads a pad: " .. ask("pad_type") .. " '"
+                .. ask("pad_name") .. "' through " .. ask("pad_backend") else "reads no pad (only keys)"))
+        end
     end
     self.open_app = open_app
 
@@ -1132,7 +1163,7 @@ function App.new(cfg: any): any
         elseif fire[LEFT] or fire[RIGHT] then
             local dir = if fire[LEFT] then -1 else 1
             if row.kind == "badge" then
-                app.part = (app.part - 1 + dir) % #PARTS + 1
+                app.part = (app.part - 1 + dir) % #parts() + 1
                 return
             end
             if row.kind == "value" or (row.kind == "key" and row.up) then
@@ -1154,7 +1185,7 @@ function App.new(cfg: any): any
                 end
                 key_flash = { row = sel[1], until_t = clock + 0.15 }
             elseif row.kind == "badge" then
-                app.part = app.part % #PARTS + 1
+                app.part = app.part % #parts() + 1
                 app.confirm_erase = 0
             elseif row.kind == "value" then
                 if row.reset then
@@ -1706,7 +1737,7 @@ function App.new(cfg: any): any
             end
             Draw.rect(X + 10 * s, gy + 1.5 * s, W - 20 * s, 40 * s, C.bg)
             Draw.rect(X + 30 * s, gy, W - 60 * s, 3 * s, C.line)
-            if state and state.selected then
+            if state and state.selected and state.plate ~= "BIKE" then -- 0.4.2: a motorbike has no ride height
                 T(tr("r") .. " " .. signed(state.rear_height, ""), sx(wr.y), gy + 10 * s,
                     { size = 22 * s, face = "bold", color = C.white, align = "center" })
                 T(tr("f") .. " " .. signed(state.front_height, ""), sx(wf.y), gy + 10 * s,
@@ -1780,7 +1811,7 @@ function App.new(cfg: any): any
         Draw.rect(X + 10 * s, gy + 1.5 * s, W - 20 * s, 40 * s, C.bg)
         Draw.rect(X + 30 * s, gy, W - 60 * s, 3 * s, C.line)
         -- each axle's height under its wheel
-        if state and state.selected then
+        if state and state.selected and state.plate ~= "BIKE" then -- 0.4.2: a motorbike has no ride height
             T(tr("r") .. " " .. signed(state.rear_height, ""), sx(wr.y), gy + 10 * s,
                 { size = 22 * s, face = "bold", color = C.white, align = "center" })
             T(tr("f") .. " " .. signed(state.front_height, ""), sx(wf.y), gy + 10 * s,
@@ -1905,7 +1936,7 @@ function App.new(cfg: any): any
         -- (or each word key's state) on the right.
         local kx, kw, kh = X + W / 2 - 104 * s, 208 * s, 66 * s
         local top = by + bh + 24 * s
-        local part = PARTS[app.part]
+        local part = parts()[app.part]
         Draw.round_rect(X + 40 * s, top - 8 * s, W - 80 * s, 2 * kh + 26 * s, 60 * s, C.rubber)
         Draw.round_rect(X + 40 * s, top + 2 * kh + 92 * s, W - 80 * s, 2 * kh + 26 * s, 60 * s, C.rubber)
         Draw.round_rect(kx - 14 * s, top - 8 * s, kw + 28 * s, 4 * kh + 126 * s, 30 * s, C.rubber_hi)
@@ -1930,7 +1961,7 @@ function App.new(cfg: any): any
                 local col = if chosen then C.white else C.muted
                 T(tr(if part == "auto" or part == "profile" then part else "part_" .. part), rcx, y + 16 * s,
                     { size = 20 * s, face = "bold", color = col, align = "center", max_width = lcd_w + 40 * s })
-                T(app.part .. "/" .. #PARTS, lcx, y + 16 * s, { size = 20 * s, face = "bold", color = col, align = "center" })
+                T(app.part .. "/" .. #parts(), lcx, y + 16 * s, { size = 20 * s, face = "bold", color = col, align = "center" })
             elseif row.kind == "key" then
                 local down = chosen and ((key_rep ~= nil and key_rep.row == r)
                     or (key_flash ~= nil and key_flash.row == r and clock < key_flash.until_t))

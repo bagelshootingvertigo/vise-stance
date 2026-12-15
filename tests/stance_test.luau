@@ -1019,6 +1019,28 @@ pad("DPAD_LEFT")
 check(shown("2/8"), "left on the badge goes back a part")
 pad("DPAD_RIGHT")
 
+-- 0.4.2: on a motorbike (VI-Stance 0.8.2 reports the plate BIKE) the badge offers only tire size, width and profile
+P.plate = "BIKE"
+tick(4)
+check(shown("3/3") and not shown("Spur") and not shown("3/8"), "0.4.2: a motorbike: three parts, no track")
+pad("A")
+check(shown("Radgröße") and shown("1/3"), "0.4.2: a motorbike: its first part is the tire size")
+pad("A")
+check(shown("Radbreite") and shown("2/3"), "0.4.2: a motorbike: then the tire width")
+pad("DPAD_UP")
+pad("DPAD_UP") -- tire width front, its up key
+pad("A")
+check(P.v.front_wheel_width == 101, "0.4.2: a motorbike: the front tire gets wider")
+pad("DPAD_LEFT")
+check(P.v.front_wheel_width == 100, "0.4.2: and back")
+pad("DPAD_DOWN")
+pad("DPAD_DOWN") -- the badge
+pad("A")
+check(shown("3/3"), "0.4.2: a motorbike: the profile last")
+P.plate = "VI 4711"
+tick(4)
+check(shown("3/8") and shown("Spur"), "0.4.2: back in the car, all eight parts again")
+
 print("== 5 wheel parts")
 pad("A")
 check(shown("Radgröße") and shown("4/8") and shown("100%"), "the wheel size part")
@@ -1145,6 +1167,21 @@ press("controls", downs) -- from the badge to the rear's up key
 press("controls", rights)
 check(P.v.rear_height == rh9 + 5, "the game's menu down and right raise the rear")
 W.pad_connected = true
+-- 0.4.1: VISE reports a pad (another or a virtual one) but not the DualSense in the hand: the game's buttons
+-- still count, from any of the three families
+rh9 = P.v.rear_height
+press("controls", 0x82A9B758) -- script pad right
+check(P.v.rear_height == rh9 + 5, "0.4.1: with a pad VISE reports, the game's script pad right still raises the rear")
+press("controls", 0xDEB34313) -- frontend right
+check(P.v.rear_height == rh9 + 10, "0.4.1: and the frontend family too")
+-- a button VISE and the game both see, the game a tick longer: one press
+W.pad.DPAD_RIGHT, W.controls[rights] = true, true
+tick()
+W.pad.DPAD_RIGHT = false
+tick()
+W.controls[rights] = false
+tick(2)
+check(P.v.rear_height == rh9 + 15, "0.4.1: seen by VISE and the game, one step (" .. tostring(P.v.rear_height - rh9) .. ")")
 
 print("== 10 closing")
 pad("B")

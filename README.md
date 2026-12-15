@@ -1,6 +1,6 @@
 # Stance: a phone app for VI-Stance
 
-An app on the GTA VI phone (VISE 0.5.0) for [VI-Stance](https://github.com/embrayage/VI-Stance) by embrayage,
+An app on the GTA VI phone (VISE 0.5.0 or 0.6.0) for [VI-Stance](https://github.com/embrayage/VI-Stance) by embrayage,
 in the style of an air-suspension controller. It comes in addition to VI-Stance's F6 panel, which keeps
 working; the VI-Stance plugin itself is not changed.
 
@@ -12,23 +12,27 @@ working; the VI-Stance plugin itself is not changed.
   STANCE badge between them, the pad's name on the left and its value on the right. The badge (A, or
   left/right on it) switches the part: Air (ride height), Camber, Track, Wheel size, Wheel width (front pad
   and rear pad, arrow keys: A presses, held it keeps going; left/right step too), Automatic, Sequence and
-  Profile (word keys).
+  Profile (word keys). On a motorbike the badge offers only Wheel size, Wheel width and Profile, and the
+  presets do not apply (motorbikes need the VI-Stance plugin from the releases, see "On foot and motorbikes").
 - **Automatic:** VI-Stance's Airfit automatic mode: On/Off and the presets for driving, stopped and parked
   (engine off).
 - **Sequence:** the order in which the axles move and the duration.
 - **Profile:** save, reload, reset all, delete (delete asks a second time).
 
-Controls are the D-pad / arrow keys, A / Enter and B / Backspace or Escape. With a DualSense that VISE
-does not see, the game's own menu buttons work too. Keyboard binds for presets are left out on purpose.
+Controls are the D-pad / arrow keys, A / Enter and B / Backspace or Escape. A controller works when VISE
+reads it (XInput, or a DualSense through SDL3); when the app opens, `vise.log` says which controller VISE
+reads. Keyboard binds for presets are left out on purpose.
 Words follow the game's language (de, en, fr, es, it, pt, pl).
 
 Stance puts its own icon on the phone (`scripts/lib/vise_stance_icon.png`). The phone has room for one
 mod icon; with the phone folder (vise-apps) installed, the icon goes into the folder with any other mod app.
 
-**On foot** the app shows the car you left only while VI-Stance keeps it selected. VI-Stance 0.8.1-alpha.1 ends the
-selection when you get out, so there the app (like the F6 panel) needs you in the car. Control on foot, within
-30 m of the car, needs a VI-Stance with on-foot selection (proposed: embrayage/VI-Stance#2). The releases have it
-as its own zip (`-onfoot-plugin`) and together with the app (`-app-onfoot`).
+**On foot and motorbikes.** VI-Stance 0.8.1-alpha.1 ends the selection when you get out and takes only
+four-wheel cars. Two changes, proposed upstream, lift that: the car you left stays selected within 30 m on foot
+(embrayage/VI-Stance#2), and motorbikes get wheel size and tire width, front and rear (embrayage/VI-Stance#5;
+a motorbike has no plate, so its settings are kept per model). The releases have that VI-Stance plugin as its
+own zip (`-plugin`) and together with the app (`-app-plugin`), built from
+[bagelshootingvertigo/VI-Stance](https://github.com/bagelshootingvertigo/VI-Stance/tree/onfoot-motorbikes).
 
 ## How it works
 
@@ -48,7 +52,7 @@ When VI-Stance changes it, the app shows "VI-Stance is not running" until it is 
 
 1. VI-Stance 0.8.1-alpha.1 as its README says: `plugins/vi-stance.asi` and `plugins/vi-stance/` into the
    runner folder (`Larp/bin`). Leave out VI-Stance's `scripts/` file; the plugin writes it itself.
-2. Download `vise-stance-<version>-app.zip` (or `-app-onfoot.zip` for control on foot) from the
+2. Download `vise-stance-<version>-app.zip` (or `-app-plugin.zip` for control on foot and motorbikes) from the
    [releases](https://github.com/bagelshootingvertigo/vise-stance/releases)
    and copy the contents of its `bin\` folder into that runner folder, replacing
    `plugins/vi-stance/ui/vi_stance.luau`:
@@ -76,7 +80,7 @@ unpacked in one folder (`STANCE_TOOLS`):
 
     STANCE_TOOLS=<that folder> sh tools/carpics/run_all.sh <GTA VI folder>
 
-It exports the body of every road vehicle (`export.sh`), renders it from the side, front to the right,
+It exports the body of every road vehicle, motorbikes and quads included (`export.sh`), renders it from the side, front to the right,
 orthographic (`render.py`), and packs the pictures into 2048x2048 atlases with the table the app reads
 (`pack.py`): `work/out/` holds the files for `scripts/lib/`, `work/sheets/` one look at each atlas.
 A second run only does what is new. Cars OpenRAGE cannot read yet are listed in `work/glb/failed.txt`.
